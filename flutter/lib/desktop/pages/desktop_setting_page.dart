@@ -2593,9 +2593,13 @@ class _AboutState extends State<_About> {
       final myId = data['myId'].toString();
       const linkStyle = TextStyle(decoration: TextDecoration.underline);
       final scrollController = ScrollController();
+      final aboutTitle = translate('About RustDesk');
+      final displayTitle = appName == 'IniciativaTI'
+          ? aboutTitle.replaceFirst(appName, getAppDisplayName(appName))
+          : aboutTitle;
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: translate('About RustDesk'), children: [
+        child: _Card(title: displayTitle, children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2620,7 +2624,9 @@ class _AboutState extends State<_About> {
                     launchUrlString('https://rustdesk.com/privacy.html');
                   },
                   child: Text(
-                    translate('Privacy Statement'),
+                    appName == 'IniciativaTI'
+                        ? '${translate('Privacy Statement')} (RustDesk)'
+                        : translate('Privacy Statement'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               InkWell(
@@ -2628,11 +2634,16 @@ class _AboutState extends State<_About> {
                     launchUrlString('https://rustdesk.com');
                   },
                   child: Text(
-                    translate('Website'),
+                    appName == 'IniciativaTI'
+                        ? '${translate('Website')} (RustDesk)'
+                        : translate('Website'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                decoration: BoxDecoration(
+                    color: appName == 'IniciativaTI'
+                        ? const Color(0xFF38751A)
+                        : const Color(0xFF2c8cff)),
                 padding:
                     const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
                 child: SelectionArea(

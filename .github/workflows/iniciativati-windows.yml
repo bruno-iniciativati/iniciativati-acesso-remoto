@@ -198,16 +198,23 @@ jobs:
         if ($reportedVersion -cne $env:VERSION) {
           throw "RustDesk reports version '$reportedVersion', expected '$env:VERSION'"
         }
+    - name: Rename application executable
+      shell: pwsh
+      run: |
+        Rename-Item -LiteralPath "./rustdesk/rustdesk.exe" -NewName "IniciativaTI.exe"
+        if (!(Test-Path "./rustdesk/IniciativaTI.exe" -PathType Leaf)) {
+          throw "IniciativaTI executable not found"
+        }
     - name: Build self-extracted executable
       shell: bash
       run: |
         sed -i '/dpiAware/d' res/manifest.xml
         pushd ./libs/portable
         pip3 install -r requirements.txt
-        python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+        python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/IniciativaTI.exe
         popd
         mkdir -p ./SignOutput
-        mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+        mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/IniciativaTI-Acesso-Remoto.exe
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
       with:
@@ -215,36 +222,40 @@ jobs:
     - name: Build msi
       run: |
         pushd ./res/msi
-        python preprocess.py --arp -d ../../rustdesk
-        if ($LASTEXITCODE -ne 0) { throw "MSI build command failed" }
+        python preprocess.py --arp -d ../../rustdesk --app-name IniciativaTI --manufacturer IniciativaTI
+        if ($LASTEXITCODE -ne 0) { throw "MSI preprocessing failed" }
+        # Preserve the original license text after the branding preprocessor.
+        git restore --source=HEAD -- Package/License.rtf
+        if ($LASTEXITCODE -ne 0) { throw "Could not restore original license" }
         nuget restore msi.sln
-        if ($LASTEXITCODE -ne 0) { throw "MSI build command failed" }
+        if ($LASTEXITCODE -ne 0) { throw "NuGet restore failed" }
         $msiPlatform = "x64"
         msbuild msi.sln -p:Configuration=Release -p:Platform=$msiPlatform /p:TargetVersion=Windows10
-        if ($LASTEXITCODE -ne 0) { throw "MSI build command failed" }
+        if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
         $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
-        mv $msi.FullName ../../SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
-        sha256sum ../../SignOutput/rustdesk-*.msi
-
+        if (!$msi) { throw "MSI package not found" }
+        mv $msi.FullName ../../SignOutput/IniciativaTI-Acesso-Remoto.msi
+        sha256sum ../../SignOutput/IniciativaTI-Acesso-Remoto.msi
         popd
     - name: Verify output and generate SHA256
       shell: pwsh
       run: |
-        $files = @("rustdesk-$env:VERSION-x86_64.exe", "rustdesk-$env:VERSION-x86_64.msi")
-        foreach ($file in $files) {
+        $files = @("IniciativaTI-Acesso-Remoto.exe", "IniciativaTI-Acesso-Remoto.msi")
+        $hashLines = foreach ($file in $files) {
           $path = Join-Path SignOutput $file
           if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $file" }
           if ((Get-Item -LiteralPath $path).Length -eq 0) { throw "Empty $file" }
           $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $file" | Add-Content -Path SignOutput/SHA256SUMS.txt -Encoding ascii
+          "$hash  $file"
         }
-    - name: Upload Windows x64 test packages
+        $hashLines | Set-Content -Path SignOutput/SHA256SUMS.txt -Encoding ascii
+    - name: Upload IniciativaTI Windows x64 packages
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: iniciativati-windows-x64-baseline
+        name: iniciativati-windows-x64-v1
         path: |
-          ./SignOutput/rustdesk-*.exe
-          ./SignOutput/rustdesk-*.msi
+          ./SignOutput/IniciativaTI-Acesso-Remoto.exe
+          ./SignOutput/IniciativaTI-Acesso-Remoto.msi
           ./SignOutput/SHA256SUMS.txt
         if-no-files-found: error
         retention-days: 7

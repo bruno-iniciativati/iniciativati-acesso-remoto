@@ -156,6 +156,11 @@ def read_lines_and_start_index(file_path, tag_start, tag_end):
     return lines, index_start
 
 
+def iniciativati_component_guid(kind, identity):
+    # Stable, product-specific component identity across IniciativaTI builds.
+    return uuid.uuid5(uuid.NAMESPACE_OID, f"IniciativaTI/MSI/{kind}/{identity}")
+
+
 def insert_components_between_tags(lines, index_start, app_name, dist_dir, template=False):
     indent = g_indent_unit * 3
     path = Path(dist_dir)
@@ -184,8 +189,12 @@ def insert_components_between_tags(lines, index_start, app_name, dist_dir, templ
             # Don't generate Component Id and File Id like 'Component_{idx}' and 'File_{idx}'
             # because it will cause error
             # "Error WIX0130	The primary key 'xxxx' is duplicated in table 'Directory'"
+            component_guid = (
+                iniciativati_component_guid("payload", normalize_relative(relative))
+                if app_name == "IniciativaTI" else uuid.uuid4()
+            )
             to_insert_lines = f"""
-{indent}<Component Guid="{uuid.uuid4()}" {dir_attr}{condition_attr}>
+{indent}<Component Guid="{component_guid}" {dir_attr}{condition_attr}>
 {indent}{g_indent_unit}<File Source="{file_path.as_posix()}" KeyPath="yes" Checksum="yes"{disk_attr} />
 {indent}</Component>
 """
@@ -498,7 +507,7 @@ def init_global_vars(dist_dir, app_name, args):
 
 
 def update_license_file(app_name):
-    if app_name == "RustDesk":
+    if app_name in ("RustDesk", "IniciativaTI"):
         return
     license_file = Path(sys.argv[0]).parent.joinpath("Package/License.rtf")
     with open(license_file, "r", encoding="utf-8") as f:
@@ -510,7 +519,7 @@ def update_license_file(app_name):
         f.write(license_content)
 
 
-def replace_component_guids_in_wxs():
+def replace_component_guids_in_wxs(app_name):
     langs_dir = Path(sys.argv[0]).parent.joinpath("Package")
     for file_path in langs_dir.glob("**/*.wxs"):
         with open(file_path, "r", encoding="utf-8") as f:
@@ -520,7 +529,16 @@ def replace_component_guids_in_wxs():
         for i, line in enumerate(lines):
             match = re.search(r'Component.+Guid="([^"]+)"', line)
             if match:
-                lines[i] = re.sub(r'Guid="[^"]+"', f'Guid="{uuid.uuid4()}"', line)
+                if app_name == "IniciativaTI":
+                    original_guid = match.group(1)
+                    if original_guid == "*":
+                        continue  # Preserve WiX automatic GUID generation.
+                    original_guid = str(uuid.UUID(original_guid))
+                    identity = normalize_relative(file_path.relative_to(langs_dir).as_posix())
+                    component_guid = iniciativati_component_guid("static", f"{identity}/{original_guid}")
+                else:
+                    component_guid = uuid.uuid4()
+                lines[i] = re.sub(r'Guid="[^"]+"', f'Guid="{component_guid}"', line)
 
         with open(file_path, "w", encoding="utf-8") as f:
             f.writelines(lines)
@@ -545,7 +563,7 @@ if __name__ == "__main__":
         sys.exit(-1)
 
     if app_name != "RustDesk":
-        replace_component_guids_in_wxs()
+        replace_component_guids_in_wxs(app_name)
 
     if not gen_upgrade_info():
         sys.exit(-1)
