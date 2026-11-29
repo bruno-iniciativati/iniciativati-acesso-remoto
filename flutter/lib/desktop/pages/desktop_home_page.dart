@@ -80,15 +80,43 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
       if (!isOutgoingOnly) buildPresetPasswordWarning(),
+      if (bind.mainGetAppNameSync() == 'IniciativaTI')
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+          child: Row(
+            children: [
+              loadIcon(40),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('IniciativaTI',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold)),
+                    Text('ACESSO REMOTO',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF91D56A)
+                                : const Color(0xFF38751A))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        )
+      else
+        Align(
+          alignment: Alignment.center,
+          child: loadLogo(),
+        ),
       if (bind.isCustomClient())
         Align(
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -618,6 +646,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
+    final brandedInstall = isWindows &&
+        bind.mainGetAppNameSync() == 'IniciativaTI' &&
+        btnText == 'Install' &&
+        (content == 'install_tip' || content.isEmpty);
     return Stack(
       children: [
         Container(
@@ -628,10 +660,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
+                colors: brandedInstall
+                    ? const [Color(0xFF20351D), Color(0xFF36592B)]
+                    : const [
+                        Color.fromARGB(255, 226, 66, 188),
+                        Color.fromARGB(255, 244, 114, 124),
+                      ],
               )),
               padding: EdgeInsets.all(20),
               child: Column(
